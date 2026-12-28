@@ -14,7 +14,6 @@ final class AppCoordinator: ObservableObject {
     private var activationObserver: NSObjectProtocol?
     private var terminationObserver: NSObjectProtocol?
     private(set) var settingsWindow: NSWindow?
-    private var settingsRequested = false
 
     init() {
         tips = TipCoordinator(settings: settings)
@@ -69,17 +68,22 @@ final class AppCoordinator: ObservableObject {
     private var correlator: ClipboardEventCorrelator!
 
     func showSettings() {
-        settingsRequested = true
-        guard let window = settingsWindow else { return }
+        let window: NSWindow
+        if let existing = settingsWindow {
+            window = existing
+        } else {
+            let content = SettingsWindowContent(coordinator: self, settings: settings)
+            window = NSWindow(contentViewController: NSHostingController(rootView: content))
+            window.title = String(localized: "settings.title")
+            window.styleMask = [.titled, .closable, .miniaturizable, .resizable]
+            window.setContentSize(NSSize(width: 600, height: 560))
+            window.isReleasedWhenClosed = false
+            window.center()
+            settingsWindow = window
+        }
         NSApp.activate(ignoringOtherApps: true)
+        if window.isMiniaturized { window.deminiaturize(nil) }
         window.makeKeyAndOrderFront(nil)
-    }
-
-    func registerSettingsWindow(_ window: NSWindow) {
-        guard settingsWindow == nil else { return }
-        settingsWindow = window
-        window.isReleasedWhenClosed = false
-        if settingsRequested { showSettings() }
     }
 
     private func observeCurrentClipboard() {
